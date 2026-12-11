@@ -1,0 +1,417 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global default-deny safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isSuperAdmin() {
+      return isSignedIn() && request.auth.uid == 'ckxTLqNUDKSv7xPHjP62mYfkTzO2';
+    }
+
+    function isAdmin() {
+      return isSuperAdmin() || (
+        isSignedIn() && exists(/databases/$(database)/documents/admins/$(request.auth.uid))
+      );
+    }
+
+    function isValidTimestamp(ts) {
+      return ts is timestamp && ts <= request.time;
+    }
+
+    function isValidOptionalUrl(data, field) {
+      return !(field in data) || (
+        data[field] is string &&
+        data[field].size() <= 600 &&
+        (data[field].size() == 0 || data[field].matches('^https://.*$'))
+      );
+    }
+
+    function isValidUserProfile(data) {
+      return data.userId is string && data.userId.size() >= 1 && data.userId.size() <= 128 &&
+             data.name is string && data.name.size() >= 2 && data.name.size() <= 80 &&
+             data.email is string && data.email.size() >= 3 && data.email.size() <= 120 &&
+             data.phone is string && data.phone.size() >= 6 && data.phone.size() <= 25 &&
+             isValidOptionalUrl(data, 'photoURL') &&
+             data.organizationId == 'mor_delivery_default' &&
+             data.role in ['member', 'admin', 'super_admin'] &&
+             data.permissions is list && data.permissions.size() <= 20 &&
+             (data.permissions.size() == 0 || data.permissions[0] is string) &&
+             data.status in ['active', 'suspended'] &&
+             isValidTimestamp(data.createdAt) &&
+             isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidAdminRole(data) {
+      return data.userId is string && data.userId.size() >= 1 && data.userId.size() <= 128 &&
+             data.organizationId == 'mor_delivery_default' &&
+             data.grantedBy == 'ckxTLqNUDKSv7xPHjP62mYfkTzO2' &&
+             isValidTimestamp(data.createdAt);
+    }
+
+    function isValidDirectoryMember(data) {
+      return data.userId is string && data.userId.size() >= 1 && data.userId.size() <= 128 &&
+             data.name is string && data.name.size() >= 2 && data.name.size() <= 80 &&
+             isValidOptionalUrl(data, 'photoURL') &&
+             data.role in ['member', 'admin', 'super_admin'] &&
+             data.organizationId == 'mor_delivery_default' &&
+             isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidDeliveryRequest(data) {
+      return data.userId is string && data.userId.size() >= 1 && data.userId.size() <= 128 &&
+             data.organizationId == 'mor_delivery_default' &&
+             data.serviceType in ['parcel', 'food'] &&
+             data.customerName is string && data.customerName.size() >= 2 && data.customerName.size() <= 80 &&
+             data.phone is string && data.phone.size() >= 6 && data.phone.size() <= 25 &&
+             data.district is string && data.district.size() >= 2 && data.district.size() <= 60 &&
+             data.area is string && data.area.size() >= 2 && data.area.size() <= 80 &&
+             data.address is string && data.address.size() >= 3 && data.address.size() <= 240 &&
+             data.deliveryOption in ['Delivery', 'Super Fast'] &&
+             (data.codAmount is int || data.codAmount is float) && data.codAmount >= 0 && data.codAmount <= 10000000 &&
+             data.status in ['pending', 'confirmed', 'picked_up', 'in_transit', 'delivered', 'cancelled'] &&
+             (!('notes' in data) || (data.notes is string && data.notes.size() <= 500)) &&
+             (data.serviceType != 'parcel' || (
+               data.weight is string && data.weight.size() >= 1 && data.weight.size() <= 40 &&
+               data.exchange is bool
+             )) &&
+             (data.serviceType != 'food' || (
+               data.restaurantName is string && data.restaurantName.size() >= 2 && data.restaurantName.size() <= 100 &&
+               data.foodItemQuantity is string && data.foodItemQuantity.size() >= 2 && data.foodItemQuantity.size() <= 200 &&
+               data.immediateDelivery is bool
+             )) &&
+             isValidTimestamp(data.createdAt) &&
+             isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidFinanceEntry(data) {
+      return data.organizationId == 'mor_delivery_default' &&
+             data.type in ['contribution', 'donation', 'expense'] &&
+             data.title is string && data.title.size() >= 2 && data.title.size() <= 120 &&
+             (data.amount is int || data.amount is float) && data.amount > 0 && data.amount <= 100000000 &&
+             (!('note' in data) || (data.note is string && data.note.size() <= 300)) &&
+             data.createdBy is string && data.createdBy.size() >= 1 && data.createdBy.size() <= 128 &&
+             isValidTimestamp(data.createdAt) &&
+             isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidNotice(data) {
+      return data.organizationId == 'mor_delivery_default' &&
+             data.title is string && data.title.size() >= 2 && data.title.size() <= 140 &&
+             data.body is string && data.body.size() >= 2 && data.body.size() <= 1500 &&
+             data.priority in ['normal', 'important', 'urgent'] &&
+             data.authorId is string && data.authorId.size() >= 1 && data.authorId.size() <= 128 &&
+             data.authorName is string && data.authorName.size() >= 2 && data.authorName.size() <= 80 &&
+             isValidTimestamp(data.createdAt) &&
+             isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidConversation(data) {
+      return data.organizationId == 'mor_delivery_default' &&
+             data.participantUids is list && data.participantUids.size() == 2 &&
+             data.participantUids[0] is string && data.participantUids[1] is string &&
+             data.participantUids[0] != data.participantUids[1] &&
+             data.participantNames is map &&
+             data.lastMessage is string && data.lastMessage.size() <= 500 &&
+             data.lastSenderId is string && data.lastSenderId.size() >= 1 && data.lastSenderId.size() <= 128 &&
+             isValidTimestamp(data.lastMessageAt) &&
+             isValidTimestamp(data.createdAt) &&
+             isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidChatMessage(data) {
+      return data.participantUids is list && data.participantUids.size() == 2 &&
+             data.participantUids[0] is string && data.participantUids[1] is string &&
+             data.senderId is string && data.senderId.size() >= 1 && data.senderId.size() <= 128 &&
+             data.text is string && data.text.size() <= 1000 &&
+             isValidOptionalUrl(data, 'imageUrl') &&
+             (data.text.size() > 0 || ('imageUrl' in data && data.imageUrl.size() > 0)) &&
+             data.seen is bool &&
+             isValidTimestamp(data.createdAt);
+    }
+
+    function isValidNotification(data) {
+      return data.userId is string && data.userId.size() >= 1 && data.userId.size() <= 128 &&
+             data.title is string && data.title.size() >= 1 && data.title.size() <= 140 &&
+             data.body is string && data.body.size() >= 1 && data.body.size() <= 500 &&
+             data.type in ['delivery', 'notice', 'message', 'system'] &&
+             (!('referenceId' in data) || (data.referenceId is string && data.referenceId.size() <= 128)) &&
+             data.read is bool &&
+             isValidTimestamp(data.createdAt);
+    }
+
+    // 1. User profiles (PII protected: owner or admin only)
+    match /users/{userId} {
+      allow get: if isSignedIn() && isValidId(userId) && (request.auth.uid == userId || isAdmin());
+      allow list: if isSignedIn() && (isSuperAdmin() || (resource.data.organizationId == 'mor_delivery_default' && isAdmin()));
+
+      allow create: if isSignedIn() &&
+                       isValidId(userId) &&
+                       request.auth.uid == userId &&
+                       incoming().userId == request.auth.uid &&
+                       incoming().keys().hasAll(['userId', 'name', 'email', 'phone', 'organizationId', 'role', 'permissions', 'status', 'createdAt', 'updatedAt']) &&
+                       incoming().keys().hasOnly(['userId', 'name', 'email', 'phone', 'photoURL', 'organizationId', 'role', 'permissions', 'status', 'createdAt', 'updatedAt']) &&
+                       isValidUserProfile(incoming()) &&
+                       incoming().status == 'active' &&
+                       incoming().permissions.size() == 0 &&
+                       (incoming().role == 'member' || (isSuperAdmin() && incoming().role == 'super_admin'));
+
+      allow update: if isSignedIn() &&
+                       isValidId(userId) &&
+                       isValidUserProfile(incoming()) &&
+                       incoming().userId == existing().userId &&
+                       incoming().email == existing().email &&
+                       incoming().createdAt == existing().createdAt &&
+                       (
+                         (request.auth.uid == userId &&
+                          incoming().diff(existing()).affectedKeys().hasOnly(['name', 'phone', 'photoURL', 'updatedAt'])) ||
+                         (isSuperAdmin() &&
+                          (userId != 'ckxTLqNUDKSv7xPHjP62mYfkTzO2' || incoming().role == 'super_admin') &&
+                          incoming().diff(existing()).affectedKeys().hasOnly(['role', 'permissions', 'status', 'organizationId', 'updatedAt'])) ||
+                         (isAdmin() &&
+                          existing().role == 'member' &&
+                          incoming().role == existing().role &&
+                          incoming().diff(existing()).affectedKeys().hasOnly(['status', 'updatedAt']))
+                       );
+
+      allow delete: if false;
+
+      // Per-user notifications subcollection
+      match /notifications/{notificationId} {
+        allow get, list: if isSignedIn() && isValidId(userId) && request.auth.uid == userId;
+
+        allow create: if isSignedIn() &&
+                         isValidId(userId) &&
+                         isValidId(notificationId) &&
+                         incoming().userId == userId &&
+                         incoming().keys().hasAll(['userId', 'title', 'body', 'type', 'read', 'createdAt']) &&
+                         incoming().keys().hasOnly(['userId', 'title', 'body', 'type', 'referenceId', 'read', 'createdAt']) &&
+                         isValidNotification(incoming()) &&
+                         (request.auth.uid == userId || isAdmin());
+
+        allow update: if isSignedIn() &&
+                         isValidId(userId) &&
+                         isValidId(notificationId) &&
+                         request.auth.uid == userId &&
+                         isValidNotification(incoming()) &&
+                         incoming().userId == existing().userId &&
+                         incoming().createdAt == existing().createdAt &&
+                         incoming().diff(existing()).affectedKeys().hasOnly(['read']);
+
+        allow delete: if isSignedIn() && isValidId(userId) && isValidId(notificationId) && request.auth.uid == userId;
+      }
+    }
+
+    // 2. Authoritative admin registry (managed exclusively by Super Admin)
+    match /admins/{userId} {
+      allow get: if isSignedIn() && isValidId(userId) && (request.auth.uid == userId || isSuperAdmin());
+      allow list: if isSuperAdmin();
+      allow create, update: if isSuperAdmin() &&
+                               isValidId(userId) &&
+                               incoming().userId == userId &&
+                               incoming().keys().hasAll(['userId', 'organizationId', 'grantedBy', 'createdAt']) &&
+                               incoming().keys().hasOnly(['userId', 'organizationId', 'grantedBy', 'createdAt']) &&
+                               isValidAdminRole(incoming());
+      allow delete: if isSuperAdmin() && isValidId(userId) && userId != 'ckxTLqNUDKSv7xPHjP62mYfkTzO2';
+    }
+
+    // 3. Public non-PII directory for 1-to-1 messaging
+    match /directory/{userId} {
+      allow get: if isSignedIn() && isValidId(userId) && resource.data.organizationId == 'mor_delivery_default';
+      allow list: if isSignedIn() && resource.data.organizationId == 'mor_delivery_default';
+
+      allow create: if isSignedIn() &&
+                       isValidId(userId) &&
+                       request.auth.uid == userId &&
+                       incoming().userId == request.auth.uid &&
+                       incoming().keys().hasAll(['userId', 'name', 'role', 'organizationId', 'updatedAt']) &&
+                       incoming().keys().hasOnly(['userId', 'name', 'photoURL', 'role', 'organizationId', 'updatedAt']) &&
+                       isValidDirectoryMember(incoming()) &&
+                       (incoming().role == 'member' || (isSuperAdmin() && incoming().role == 'super_admin'));
+
+      allow update: if isSignedIn() &&
+                       isValidId(userId) &&
+                       isValidDirectoryMember(incoming()) &&
+                       incoming().userId == existing().userId &&
+                       incoming().organizationId == existing().organizationId &&
+                       (
+                         (request.auth.uid == userId &&
+                          incoming().diff(existing()).affectedKeys().hasOnly(['name', 'photoURL', 'updatedAt'])) ||
+                         (isSuperAdmin() &&
+                          incoming().diff(existing()).affectedKeys().hasOnly(['role', 'updatedAt']))
+                       );
+
+      allow delete: if false;
+    }
+
+    // 4. Parcel and Food Fast Delivery requests
+    match /deliveries/{deliveryId} {
+      allow get: if isSignedIn() && isValidId(deliveryId) && (
+        resource.data.userId == request.auth.uid ||
+        (resource.data.organizationId == 'mor_delivery_default' && isAdmin())
+      );
+
+      allow list: if isSignedIn() && (
+        resource.data.userId == request.auth.uid ||
+        (resource.data.organizationId == 'mor_delivery_default' && isAdmin())
+      );
+
+      allow create: if isSignedIn() &&
+                       isValidId(deliveryId) &&
+                       incoming().userId == request.auth.uid &&
+                       incoming().organizationId == 'mor_delivery_default' &&
+                       incoming().status == 'pending' &&
+                       incoming().keys().hasAll(['userId', 'organizationId', 'serviceType', 'customerName', 'phone', 'district', 'area', 'address', 'deliveryOption', 'codAmount', 'status', 'createdAt', 'updatedAt']) &&
+                       incoming().keys().hasOnly(['userId', 'organizationId', 'serviceType', 'customerName', 'phone', 'district', 'area', 'address', 'deliveryOption', 'codAmount', 'weight', 'exchange', 'restaurantName', 'foodItemQuantity', 'immediateDelivery', 'notes', 'status', 'createdAt', 'updatedAt']) &&
+                       isValidDeliveryRequest(incoming());
+
+      allow update: if isSignedIn() &&
+                       isValidId(deliveryId) &&
+                       isValidDeliveryRequest(incoming()) &&
+                       incoming().userId == existing().userId &&
+                       incoming().organizationId == existing().organizationId &&
+                       incoming().serviceType == existing().serviceType &&
+                       incoming().createdAt == existing().createdAt &&
+                       (
+                         (isAdmin() &&
+                          existing().organizationId == 'mor_delivery_default' &&
+                          incoming().diff(existing()).affectedKeys().hasOnly(['status', 'notes', 'updatedAt'])) ||
+                         (existing().userId == request.auth.uid &&
+                          existing().status == 'pending' &&
+                          incoming().status == 'cancelled' &&
+                          incoming().diff(existing()).affectedKeys().hasOnly(['status', 'updatedAt']))
+                       );
+
+      allow delete: if isSuperAdmin() && isValidId(deliveryId);
+    }
+
+    // 5. Financial ledger (Contributions + Donations - Expenses = Current Balance)
+    match /finance_entries/{entryId} {
+      allow get: if isSignedIn() && isValidId(entryId) && resource.data.organizationId == 'mor_delivery_default';
+      allow list: if isSignedIn() && resource.data.organizationId == 'mor_delivery_default';
+
+      allow create: if isSignedIn() &&
+                       isValidId(entryId) &&
+                       incoming().createdBy == request.auth.uid &&
+                       incoming().organizationId == 'mor_delivery_default' &&
+                       incoming().keys().hasAll(['organizationId', 'type', 'title', 'amount', 'createdBy', 'createdAt', 'updatedAt']) &&
+                       incoming().keys().hasOnly(['organizationId', 'type', 'title', 'amount', 'note', 'createdBy', 'createdAt', 'updatedAt']) &&
+                       isValidFinanceEntry(incoming()) &&
+                       isAdmin();
+
+      allow update: if isSignedIn() &&
+                       isValidId(entryId) &&
+                       isValidFinanceEntry(incoming()) &&
+                       incoming().createdBy == existing().createdBy &&
+                       incoming().organizationId == existing().organizationId &&
+                       incoming().createdAt == existing().createdAt &&
+                       incoming().diff(existing()).affectedKeys().hasOnly(['type', 'title', 'amount', 'note', 'updatedAt']) &&
+                       isAdmin();
+
+      allow delete: if isSignedIn() && isValidId(entryId) && isAdmin();
+    }
+
+    // 6. Organization notices
+    match /notices/{noticeId} {
+      allow get: if isSignedIn() && isValidId(noticeId) && resource.data.organizationId == 'mor_delivery_default';
+      allow list: if isSignedIn() && resource.data.organizationId == 'mor_delivery_default';
+
+      allow create: if isSignedIn() &&
+                       isValidId(noticeId) &&
+                       incoming().authorId == request.auth.uid &&
+                       incoming().organizationId == 'mor_delivery_default' &&
+                       incoming().keys().hasAll(['organizationId', 'title', 'body', 'priority', 'authorId', 'authorName', 'createdAt', 'updatedAt']) &&
+                       incoming().keys().hasOnly(['organizationId', 'title', 'body', 'priority', 'authorId', 'authorName', 'createdAt', 'updatedAt']) &&
+                       isValidNotice(incoming()) &&
+                       isAdmin();
+
+      allow update: if isSignedIn() &&
+                       isValidId(noticeId) &&
+                       isValidNotice(incoming()) &&
+                       incoming().authorId == existing().authorId &&
+                       incoming().organizationId == existing().organizationId &&
+                       incoming().createdAt == existing().createdAt &&
+                       incoming().diff(existing()).affectedKeys().hasOnly(['title', 'body', 'priority', 'updatedAt']) &&
+                       isAdmin();
+
+      allow delete: if isSignedIn() && isValidId(noticeId) && isAdmin();
+    }
+
+    // 7. One-to-one messaging (participants only)
+    match /conversations/{conversationId} {
+      allow get: if isSignedIn() && isValidId(conversationId) && request.auth.uid in resource.data.participantUids;
+      allow list: if isSignedIn() && request.auth.uid in resource.data.participantUids;
+
+      allow create: if isSignedIn() &&
+                       isValidId(conversationId) &&
+                       request.auth.uid in incoming().participantUids &&
+                       incoming().lastSenderId == request.auth.uid &&
+                       incoming().keys().hasAll(['organizationId', 'participantUids', 'participantNames', 'lastMessage', 'lastSenderId', 'lastMessageAt', 'createdAt', 'updatedAt']) &&
+                       incoming().keys().hasOnly(['organizationId', 'participantUids', 'participantNames', 'lastMessage', 'lastSenderId', 'lastMessageAt', 'createdAt', 'updatedAt']) &&
+                       isValidConversation(incoming());
+
+      allow update: if isSignedIn() &&
+                       isValidId(conversationId) &&
+                       isValidConversation(incoming()) &&
+                       request.auth.uid in existing().participantUids &&
+                       incoming().participantUids == existing().participantUids &&
+                       incoming().organizationId == existing().organizationId &&
+                       incoming().createdAt == existing().createdAt &&
+                       incoming().lastSenderId == request.auth.uid &&
+                       incoming().diff(existing()).affectedKeys().hasOnly(['lastMessage', 'lastSenderId', 'lastMessageAt', 'participantNames', 'updatedAt']);
+
+      allow delete: if false;
+
+      match /messages/{messageId} {
+        allow get: if isSignedIn() && isValidId(conversationId) && isValidId(messageId) && request.auth.uid in resource.data.participantUids;
+        allow list: if isSignedIn() && request.auth.uid in resource.data.participantUids;
+
+        allow create: if isSignedIn() &&
+                         isValidId(conversationId) &&
+                         isValidId(messageId) &&
+                         incoming().senderId == request.auth.uid &&
+                         request.auth.uid in incoming().participantUids &&
+                         incoming().seen == false &&
+                         incoming().keys().hasAll(['participantUids', 'senderId', 'text', 'seen', 'createdAt']) &&
+                         incoming().keys().hasOnly(['participantUids', 'senderId', 'text', 'imageUrl', 'seen', 'createdAt']) &&
+                         isValidChatMessage(incoming()) &&
+                         exists(/databases/$(database)/documents/conversations/$(conversationId)) &&
+                         request.auth.uid in get(/databases/$(database)/documents/conversations/$(conversationId)).data.participantUids &&
+                         incoming().participantUids == get(/databases/$(database)/documents/conversations/$(conversationId)).data.participantUids;
+
+        allow update: if isSignedIn() &&
+                         isValidId(conversationId) &&
+                         isValidId(messageId) &&
+                         isValidChatMessage(incoming()) &&
+                         request.auth.uid in existing().participantUids &&
+                         request.auth.uid != existing().senderId &&
+                         incoming().senderId == existing().senderId &&
+                         incoming().participantUids == existing().participantUids &&
+                         incoming().text == existing().text &&
+                         incoming().createdAt == existing().createdAt &&
+                         incoming().seen == true &&
+                         incoming().diff(existing()).affectedKeys().hasOnly(['seen']);
+
+        allow delete: if false;
+      }
+    }
+  }
+}

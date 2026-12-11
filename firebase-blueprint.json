@@ -1,0 +1,191 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Authenticated user account and role record in মোর ডেলিভারি.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "description": "Firebase Auth UID of the user." },
+        "name": { "type": "string", "description": "Full display name." },
+        "email": { "type": "string", "description": "Verified email address." },
+        "phone": { "type": "string", "description": "Contact phone number." },
+        "photoURL": { "type": "string", "description": "Optional external HTTPS profile photo URL." },
+        "organizationId": { "type": "string", "description": "Organization scope identifier." },
+        "role": { "type": "string", "enum": ["member", "admin", "super_admin"], "description": "Access control role." },
+        "permissions": { "type": "array", "description": "Optional fine-grained permission keys." },
+        "status": { "type": "string", "enum": ["active", "suspended"], "description": "Account status." },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp on creation." },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Server timestamp on update." }
+      },
+      "required": ["userId", "name", "email", "phone", "organizationId", "role", "permissions", "status", "createdAt", "updatedAt"]
+    },
+    "AdminRole": {
+      "title": "AdminRole",
+      "description": "Authoritative admin membership record managed exclusively by Super Admin.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "description": "UID of the promoted admin." },
+        "organizationId": { "type": "string", "description": "Organization scope identifier." },
+        "grantedBy": { "type": "string", "description": "Super Admin UID who granted the role." },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp on grant." }
+      },
+      "required": ["userId", "organizationId", "grantedBy", "createdAt"]
+    },
+    "DirectoryMember": {
+      "title": "DirectoryMember",
+      "description": "Non-PII member directory entry for 1-to-1 messaging.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "description": "UID of the member." },
+        "name": { "type": "string", "description": "Display name." },
+        "photoURL": { "type": "string", "description": "Optional external HTTPS photo URL." },
+        "role": { "type": "string", "enum": ["member", "admin", "super_admin"], "description": "Display role." },
+        "organizationId": { "type": "string", "description": "Organization scope identifier." },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Server timestamp on update." }
+      },
+      "required": ["userId", "name", "role", "organizationId", "updatedAt"]
+    },
+    "DeliveryRequest": {
+      "title": "DeliveryRequest",
+      "description": "Parcel or Food Fast Delivery request submitted by a member.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "description": "Submitting user UID." },
+        "organizationId": { "type": "string", "description": "Organization scope identifier." },
+        "serviceType": { "type": "string", "enum": ["parcel", "food"], "description": "Delivery service type." },
+        "customerName": { "type": "string", "description": "Customer full name." },
+        "phone": { "type": "string", "description": "Customer phone number." },
+        "district": { "type": "string", "description": "District name." },
+        "area": { "type": "string", "description": "Area within the selected district." },
+        "address": { "type": "string", "description": "Detailed street/house delivery address." },
+        "deliveryOption": { "type": "string", "enum": ["Delivery", "Super Fast"], "description": "Delivery speed option." },
+        "weight": { "type": "string", "description": "Parcel weight (parcel service only)." },
+        "exchange": { "type": "boolean", "description": "Parcel exchange toggle (parcel service only)." },
+        "restaurantName": { "type": "string", "description": "Restaurant name (food service only)." },
+        "foodItemQuantity": { "type": "string", "description": "Food item and quantity (food service only)." },
+        "immediateDelivery": { "type": "boolean", "description": "Immediate vs same-day schedule toggle (food service only)." },
+        "codAmount": { "type": "number", "description": "Cash on Delivery (COD) / Collection Amount in BDT." },
+        "notes": { "type": "string", "description": "Optional delivery notes or special instructions." },
+        "status": { "type": "string", "enum": ["pending", "confirmed", "picked_up", "in_transit", "delivered", "cancelled"], "description": "Current tracking status." },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp on creation." },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Server timestamp on update." }
+      },
+      "required": ["userId", "organizationId", "serviceType", "customerName", "phone", "district", "area", "address", "deliveryOption", "codAmount", "status", "createdAt", "updatedAt"]
+    },
+    "FinanceEntry": {
+      "title": "FinanceEntry",
+      "description": "Financial ledger record for Contributions, Donations, and Expenses.",
+      "type": "object",
+      "properties": {
+        "organizationId": { "type": "string", "description": "Organization scope identifier." },
+        "type": { "type": "string", "enum": ["contribution", "donation", "expense"], "description": "Ledger entry category." },
+        "title": { "type": "string", "description": "Entry description title." },
+        "amount": { "type": "number", "description": "Positive monetary amount." },
+        "note": { "type": "string", "description": "Optional note." },
+        "createdBy": { "type": "string", "description": "Admin UID who recorded the entry." },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp on creation." },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Server timestamp on update." }
+      },
+      "required": ["organizationId", "type", "title", "amount", "createdBy", "createdAt", "updatedAt"]
+    },
+    "Notice": {
+      "title": "Notice",
+      "description": "Organization notice published by admins.",
+      "type": "object",
+      "properties": {
+        "organizationId": { "type": "string", "description": "Organization scope identifier." },
+        "title": { "type": "string", "description": "Notice headline." },
+        "body": { "type": "string", "description": "Notice body text." },
+        "priority": { "type": "string", "enum": ["normal", "important", "urgent"], "description": "Notice priority level." },
+        "authorId": { "type": "string", "description": "Admin UID who posted the notice." },
+        "authorName": { "type": "string", "description": "Display name of the author." },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp on creation." },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Server timestamp on update." }
+      },
+      "required": ["organizationId", "title", "body", "priority", "authorId", "authorName", "createdAt", "updatedAt"]
+    },
+    "Conversation": {
+      "title": "Conversation",
+      "description": "One-to-one messaging thread restricted to two participants.",
+      "type": "object",
+      "properties": {
+        "organizationId": { "type": "string", "description": "Organization scope identifier." },
+        "participantUids": { "type": "array", "description": "Array of exactly two participant UIDs." },
+        "participantNames": { "type": "object", "description": "Map of UID to display name." },
+        "lastMessage": { "type": "string", "description": "Last message preview text." },
+        "lastSenderId": { "type": "string", "description": "UID of the sender of the last message." },
+        "lastMessageAt": { "type": "string", "format": "date-time", "description": "Server timestamp of the last message." },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp on creation." },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Server timestamp on update." }
+      },
+      "required": ["organizationId", "participantUids", "participantNames", "lastMessage", "lastSenderId", "lastMessageAt", "createdAt", "updatedAt"]
+    },
+    "ChatMessage": {
+      "title": "ChatMessage",
+      "description": "Message inside a one-to-one conversation.",
+      "type": "object",
+      "properties": {
+        "participantUids": { "type": "array", "description": "Denormalized array of the two conversation participant UIDs." },
+        "senderId": { "type": "string", "description": "Sender UID." },
+        "text": { "type": "string", "description": "Message text content." },
+        "imageUrl": { "type": "string", "description": "Optional external HTTPS image URL." },
+        "seen": { "type": "boolean", "description": "Whether the recipient has seen the message." },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp on send." }
+      },
+      "required": ["participantUids", "senderId", "text", "seen", "createdAt"]
+    },
+    "AppNotification": {
+      "title": "AppNotification",
+      "description": "In-app notification item scoped to a specific user.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "description": "Recipient UID." },
+        "title": { "type": "string", "description": "Notification title." },
+        "body": { "type": "string", "description": "Notification body message." },
+        "type": { "type": "string", "enum": ["delivery", "notice", "message", "system"], "description": "Notification category." },
+        "referenceId": { "type": "string", "description": "Optional related document ID." },
+        "read": { "type": "boolean", "description": "Whether the notification has been read." },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp on creation." }
+      },
+      "required": ["userId", "title", "body", "type", "read", "createdAt"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "User profile and private PII records."
+    },
+    "/admins/{userId}": {
+      "schema": { "$ref": "#/entities/AdminRole" },
+      "description": "Active admin authorization registry."
+    },
+    "/directory/{userId}": {
+      "schema": { "$ref": "#/entities/DirectoryMember" },
+      "description": "Public non-PII member directory for one-to-one messaging."
+    },
+    "/deliveries/{deliveryId}": {
+      "schema": { "$ref": "#/entities/DeliveryRequest" },
+      "description": "Parcel and Food Fast Delivery requests."
+    },
+    "/finance_entries/{entryId}": {
+      "schema": { "$ref": "#/entities/FinanceEntry" },
+      "description": "Contributions, donations, and expenses ledger."
+    },
+    "/notices/{noticeId}": {
+      "schema": { "$ref": "#/entities/Notice" },
+      "description": "Organization notices."
+    },
+    "/conversations/{conversationId}": {
+      "schema": { "$ref": "#/entities/Conversation" },
+      "description": "One-to-one messaging threads."
+    },
+    "/conversations/{conversationId}/messages/{messageId}": {
+      "schema": { "$ref": "#/entities/ChatMessage" },
+      "description": "Messages inside a one-to-one conversation."
+    },
+    "/users/{userId}/notifications/{notificationId}": {
+      "schema": { "$ref": "#/entities/AppNotification" },
+      "description": "Per-user in-app notifications."
+    }
+  }
+}

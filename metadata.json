@@ -1,0 +1,6 @@
+{
+  "name": "মোর ডেলিভারি",
+  "description": "মোর ডেলিভারি — পার্সেল, ফুড ফাস্ট ডেলিভারি, নোটিশ ও মেসেজিং অ্যাপ",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
